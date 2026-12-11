@@ -1,0 +1,5 @@
+{
+  "name": "prompt-master",
+  "owner": { "name": "AlexLeBreton" },
+  "plugins": [{ "name": "prompt-master", "source": "./" }]
+}
