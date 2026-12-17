@@ -60,3 +60,22 @@ test('/prompt-master with text rewrites that text and shows it', async ($, on) =
   const out = await $.command.run({ command: 'prompt-master', args: 'email landlord heater broke' } as never)
   expect(JSON.stringify(out)).toContain('Write a polite email.')
 })
+
+test('/prompt master with a space also rewrites the text after it', async ($, on) => {
+  const asked: string[] = []
+  on('command.register', (_, e) => ({ value: { command: (e as any).name } }) as never)
+  on('ui.open', () => ({ value: { isPlaced: false, reason: 'no-surface' } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('prompt.fill', () => ({ isFilled: false, text: '', cursor: 0, refusal: 'no_composer' }) as never)
+  on('model.complete', (_, e) => {
+    asked.push(e.prompt)
+    return { value: { isAnswered: true, text: 'Write a polite email.', model: 'x',
+      usage: { input_tokens: 1, output_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 } } } as never
+  })
+  on('ui.toast', () => ({ value: undefined }))
+  on('ui.status', () => ({ value: undefined }))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true } as never)
+  const out = await $.command.run({ command: 'prompt', args: 'master email landlord heater broke' } as never)
+  expect(JSON.stringify(out)).toContain('Write a polite email.')
+  expect(asked[0]).toContain('<rough_prompt>\nemail landlord heater broke\n</rough_prompt>')
+})

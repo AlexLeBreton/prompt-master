@@ -75,6 +75,15 @@ async function undo($: Dollar) {
 }
 
 const PANE = 'prompt-master'
+
+// Other spellings people type. '/prompt master <text>' reaches us as the
+// command 'prompt' with args 'master <text>', so that word is stripped.
+const ALIASES = ['prompt', 'promptmaster'] as const
+
+function stripAliasWord(args: string | undefined): string {
+  return (args ?? '').replace(/^\s*[-_]?master\b[\s:,-]*/i, '')
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({
@@ -82,11 +91,24 @@ export const register: Register = on => {
       description: 'Rewrite a rough prompt into a better one: /prompt-master <your rough prompt>',
       argumentHint: '<your rough prompt>',
     })
+    for (const name of ALIASES) {
+      // An alias another plugin already owns is skipped; /prompt-master still works.
+      await $.command
+        .register({
+          name,
+          description: 'Same as /prompt-master: rewrite a rough prompt into a better one',
+          argumentHint: '<your rough prompt>',
+        })
+        .catch(() => undefined)
+    }
     await $.ui.open({ id: PANE, title: '✨ Prompt Master' }).catch(() => undefined)
     return next(e)
   })
 
   on('command.run', { command: 'prompt-master' }, async ($, e) => ({ text: await rewrite($, e.args) }))
+  for (const command of ALIASES) {
+    on('command.run', { command }, async ($, e) => ({ text: await rewrite($, stripAliasWord(e.args)) }))
+  }
 
   // Once the person sends, the Undo is no longer meaningful.
   on('prompt.submit', async ($, e, next) => {
